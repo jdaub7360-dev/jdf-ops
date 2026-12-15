@@ -52,6 +52,8 @@ try:
         check('Sysco items on Ashland read from a tab with no header row','Mangos' in t and 'Counted Nov 15' in t)
         r=_sp.run(['node','test/syscoburn.js'],capture_output=True,text=True)
         check('Sysco item burn and spend unit checks pass',r.returncode==0 and 'sysco burn ok' in r.stdout)
+        r=_sp.run(['node','test/googleretry.js'],capture_output=True,text=True)
+        check('Google reads retry a rate limit, share one call for a burst and never keep a failure',r.returncode==0 and 'google retry ok' in r.stdout)
         pg.click('#nav button[data-t="Supply"]');pg.wait_for_timeout(500);t=pg.inner_text('#main')
         check('Supply tab shows Sysco spend with last order and four week averages per store','Sysco spend' in t and 'Last order' in t and 'a week' in t and 'Sysco spend per week' in t)
         pg.click('#nav button[data-t="Hourly"]');pg.wait_for_timeout(400)

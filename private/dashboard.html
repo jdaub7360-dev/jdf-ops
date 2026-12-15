@@ -167,12 +167,12 @@ main>h2::before,main>style+h2::before{content:'';flex:none;width:5px;height:.95e
   watchTool(server,tool,input,handler,opt){
    const every=Math.max((opt&&opt.refetchInterval)||60000,30000);let stop=false,timer=null;
    const url=server==='Google Drive'?'/api/meta?id='+encodeURIComponent(input.fileId||input.file_id||input.id||''):'/api/sheets?id='+encodeURIComponent(input.spreadsheetId)+'&range='+encodeURIComponent(input.range);
-   const tick=async()=>{if(stop)return;
+   let failed=false;const tick=async()=>{if(stop)return;failed=false;
     if(document.hidden){timer=setTimeout(tick,5000);return}
     try{const j=await fetchJson(url);if(!stop)handler({type:'data',result:{payload:j}})}
-    catch(e){if(!stop&&e.message!=='signed out')handler({type:'error',error:{code:e.code||'tool_error',message:e.message}})}
-    if(!stop)timer=setTimeout(tick,every)};
-   const p={now:()=>{clearTimeout(timer);tick()}};pollers.add(p);tick();
+    catch(e){failed=true;if(!stop&&e.message!=='signed out')handler({type:'error',error:{code:e.code||'tool_error',message:e.message}})}
+    if(!stop)timer=setTimeout(tick,failed?Math.min(every,15000+Math.random()*10000):every)};
+   const p={now:()=>{clearTimeout(timer);timer=setTimeout(tick,Math.random()*1200)}};pollers.add(p);timer=setTimeout(tick,Math.random()*1200);
    return()=>{stop=true;clearTimeout(timer);pollers.delete(p)}},
   invalidate(){pollers.forEach(p=>p.now());return Promise.resolve()},
   callTool(){return Promise.resolve({})}};
