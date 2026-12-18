@@ -157,4 +157,28 @@ function computeBurn(enh,cookie,par){const ST=['Ashland','Wadsworth','Massillon'
   out.kinds[k]=o});
  out.attention.sort((a,b)=>(a.st==='out'?0:1)-(b.st==='out'?0:1)||(a.cover==null?99:a.cover)-(b.cover==null?99:b.cover));
  return out}
-if(typeof module!=='undefined')module.exports={parseBurnPar,qtyNum,syscoSpend,syscoLast,computeRoster,salesLookup,enhIntensity,parseBurn,computeBurn,parseHourly,computeHourly,parseEnhStoreLog,computeStoreBurn,parseSysco,syscoWeekly,parseTipsSummary,computeTips,parseTipsTab,tipSpikes,parseEnhTotals,parseEnhUsage,parseEnhOrder,computeEnh,parseGnc,qtyInfo,analysePar,parseCookieTotals,parseCookieOrders};
+// Year outlook for the Daily tab. Inputs are 12 item arrays: tot (month totals this year, 0 or null when none), ly (same months last year),
+// n (days entered), dim (days in the month); cur is the month in progress (or -1 when the year is finished).
+// Finished months are actual. The month in progress runs at its own daily pace once a week of days is in, otherwise at last year's month times the growth so far.
+// Months still ahead are last year's month times growth so far, where growth is finished months this year over the same months last year (needs 3).
+// A finished month with more than three blank days is not trusted as actual: it is left out of the growth rate and projected like a month ahead.
+// Nothing is guessed when a piece is missing: the projected year comes back null instead.
+function salesOutlook(o){const {tot,ly,n,dim,cur}=o,miss=o.miss||[],maxMiss=o.maxMiss==null?3:o.maxMiss,minB=o.minBasis||3,minD=o.minDays||7,pos=v=>v!=null&&v>0,short=m=>pos(tot[m])&&(miss[m]||0)>maxMiss;
+ const closed=[];for(let m=0;m<12;m++)if((cur<0||m<cur)&&pos(tot[m])&&!short(m))closed.push(m);
+ const basis=closed.filter(m=>pos(ly[m])),sT=basis.reduce((a,m)=>a+tot[m],0),sL=basis.reduce((a,m)=>a+ly[m],0),g=basis.length>=minB&&sL>0?sT/sL:null;
+ const last3=basis.slice(-3),l3=last3.length===3?last3.reduce((a,m)=>a+tot[m],0)/last3.reduce((a,m)=>a+ly[m],0)-1:null;
+ const out={shortM:[],g,gPct:g==null?null:(g-1)*100,basisN:basis.length,ytd:sT,ytdLy:sL,ytdPct:sL>0?(sT/sL-1)*100:null,last3Pct:l3==null?null:l3*100,months:[],cur:null,year:null,yearLy:null,yearDelta:null,yearPct:null,yearFinal:false};
+ let ok=true,sum=0;
+ for(let m=0;m<12;m++){
+  if(closed.includes(m)){out.months.push({m,kind:'actual',v:tot[m]});sum+=tot[m];continue}
+  if(m===cur){const mtd=pos(tot[m])?tot[m]:0,days=n[m]||0;let proj=null,basisK=null;
+   if(days>=minD&&mtd>0){proj=mtd/days*dim[m];basisK='pace'}else if(g!=null&&pos(ly[m])){proj=ly[m]*g;basisK='ly'}
+   out.cur={m,mtd,days,avg:days?mtd/days:null,proj,basis:basisK,ly:pos(ly[m])?ly[m]:null,pct:proj!=null&&pos(ly[m])?(proj/ly[m]-1)*100:null};
+   out.months.push({m,kind:'prog',v:mtd,proj});if(proj==null)ok=false;else sum+=proj;continue}
+  if(short(m)&&(cur<0||m<cur)){out.shortM.push(m);const v=g!=null&&pos(ly[m])?ly[m]*g:null;out.months.push({m,kind:'proj',v,short:true});if(v==null)ok=false;else sum+=v;continue}
+  if(m>(cur<0?-1:cur)&&cur>=0){const v=g!=null&&pos(ly[m])?ly[m]*g:null;out.months.push({m,kind:'proj',v});if(v==null)ok=false;else sum+=v;continue}
+  out.months.push({m,kind:'none',v:null});if(cur>=0)ok=false}
+ if(cur<0){const have=out.months.filter(x=>x.kind==='actual').length;out.yearFinal=have===12;ok=have===12}
+ if(ok){out.year=sum;const L=ly.reduce((a,v)=>a+(pos(v)?v:0),0),allLy=ly.every(pos);if(allLy){out.yearLy=L;out.yearDelta=sum-L;out.yearPct=(sum/L-1)*100}}
+ return out}
+if(typeof module!=='undefined')module.exports={salesOutlook,parseBurnPar,qtyNum,syscoSpend,syscoLast,computeRoster,salesLookup,enhIntensity,parseBurn,computeBurn,parseHourly,computeHourly,parseEnhStoreLog,computeStoreBurn,parseSysco,syscoWeekly,parseTipsSummary,computeTips,parseTipsTab,tipSpikes,parseEnhTotals,parseEnhUsage,parseEnhOrder,computeEnh,parseGnc,qtyInfo,analysePar,parseCookieTotals,parseCookieOrders};
